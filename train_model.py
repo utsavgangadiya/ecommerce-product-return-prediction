@@ -18,7 +18,6 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
-    balanced_accuracy_score,
     brier_score_loss,
     classification_report,
     confusion_matrix,
@@ -109,167 +108,111 @@ def build_candidates(features: pd.DataFrame) -> list[tuple[str, Pipeline]]:
     sparse_preprocessor = build_preprocessor(features)
     candidates: list[tuple[str, Pipeline]] = []
 
-    for regularization in (0.03, 0.1, 1.0):
-        candidates.append(
-            (
-                f"Logistic Regression (C={regularization:g})",
-                Pipeline(
-                    [
-                        ("preprocessor", clone(sparse_preprocessor)),
-                        (
-                            "model",
-                            LogisticRegression(
-                                C=regularization,
-                                class_weight="balanced",
-                                max_iter=2000,
-                                solver="liblinear",
-                                random_state=42,
-                            ),
-                        ),
-                    ]
-                ),
-            )
+    def add_candidate(
+        name: str,
+        model: Any,
+        preprocessor: ColumnTransformer = sparse_preprocessor,
+    ) -> None:
+        pipeline = Pipeline(
+            [
+                ("preprocessor", clone(preprocessor)),
+                ("model", model),
+            ]
         )
+        candidates.append((name, pipeline))
 
-    candidates.append(
-        (
-            "Logistic Regression (accuracy-first, C=0.03)",
-            Pipeline(
-                [
-                    ("preprocessor", clone(sparse_preprocessor)),
-                    (
-                        "model",
-                        LogisticRegression(
-                            C=0.03,
-                            max_iter=2000,
-                            solver="liblinear",
-                            random_state=42,
-                        ),
-                    ),
-                ]
+    for regularization in (0.03, 0.1, 1.0):
+        add_candidate(
+            f"Logistic Regression (C={regularization:g})",
+            LogisticRegression(
+                C=regularization,
+                class_weight="balanced",
+                max_iter=2000,
+                solver="liblinear",
+                random_state=42,
             ),
         )
+
+    add_candidate(
+        "Logistic Regression (accuracy-first, C=0.03)",
+        LogisticRegression(
+            C=0.03,
+            max_iter=2000,
+            solver="liblinear",
+            random_state=42,
+        ),
     )
 
-    candidates.append(
-        (
-            "Logistic Regression L1 feature selection (C=0.03)",
-            Pipeline(
-                [
-                    ("preprocessor", clone(sparse_preprocessor)),
-                    (
-                        "model",
-                        LogisticRegression(
-                            C=0.03,
-                            class_weight="balanced",
-                            l1_ratio=1.0,
-                            max_iter=2000,
-                            solver="liblinear",
-                            random_state=42,
-                        ),
-                    ),
-                ]
-            ),
-        )
+    add_candidate(
+        "Logistic Regression L1 feature selection (C=0.03)",
+        LogisticRegression(
+            C=0.03,
+            class_weight="balanced",
+            l1_ratio=1.0,
+            max_iter=2000,
+            solver="liblinear",
+            random_state=42,
+        ),
     )
 
     for depth, leaf_size in ((5, 10), (10, 20)):
-        candidates.append(
-            (
-                f"Decision Tree (depth={depth})",
-                Pipeline(
-                    [
-                        ("preprocessor", clone(sparse_preprocessor)),
-                        (
-                            "model",
-                            DecisionTreeClassifier(
-                                max_depth=depth,
-                                min_samples_leaf=leaf_size,
-                                min_samples_split=20,
-                                class_weight="balanced",
-                                random_state=42,
-                            ),
-                        ),
-                    ]
-                ),
-            )
-        )
-
-    candidates.append(
-        (
-            "Random Forest",
-            Pipeline(
-                [
-                    ("preprocessor", clone(sparse_preprocessor)),
-                    (
-                        "model",
-                        RandomForestClassifier(
-                            n_estimators=160,
-                            max_depth=14,
-                            min_samples_leaf=5,
-                            max_features=0.8,
-                            class_weight="balanced_subsample",
-                            n_jobs=4,
-                            random_state=42,
-                        ),
-                    ),
-                ]
+        add_candidate(
+            f"Decision Tree (depth={depth})",
+            DecisionTreeClassifier(
+                max_depth=depth,
+                min_samples_leaf=leaf_size,
+                min_samples_split=20,
+                class_weight="balanced",
+                random_state=42,
             ),
         )
+
+    add_candidate(
+        "Random Forest",
+        RandomForestClassifier(
+            n_estimators=160,
+            max_depth=14,
+            min_samples_leaf=5,
+            max_features=0.8,
+            class_weight="balanced_subsample",
+            n_jobs=4,
+            random_state=42,
+        ),
     )
 
     for depth, positive_weight in ((2, 1.0), (3, 1.0), (3, 2.5), (3, 4.48)):
-        candidates.append(
-            (
-                f"XGBoost (depth={depth}, positive_weight={positive_weight:g})",
-                Pipeline(
-                    [
-                        ("preprocessor", clone(sparse_preprocessor)),
-                        (
-                            "model",
-                            XGBClassifier(
-                                n_estimators=180,
-                                max_depth=depth,
-                                learning_rate=0.05,
-                                subsample=0.85,
-                                colsample_bytree=0.85,
-                                min_child_weight=5,
-                                reg_lambda=5,
-                                scale_pos_weight=positive_weight,
-                                eval_metric="logloss",
-                                tree_method="hist",
-                                n_jobs=4,
-                                random_state=42,
-                            ),
-                        ),
-                    ]
-                ),
-            )
+        add_candidate(
+            f"XGBoost (depth={depth}, positive_weight={positive_weight:g})",
+            XGBClassifier(
+                n_estimators=180,
+                max_depth=depth,
+                learning_rate=0.05,
+                subsample=0.85,
+                colsample_bytree=0.85,
+                min_child_weight=5,
+                reg_lambda=5,
+                scale_pos_weight=positive_weight,
+                eval_metric="logloss",
+                tree_method="hist",
+                n_jobs=4,
+                random_state=42,
+            ),
         )
 
     dense_preprocessor = build_preprocessor(features, dense=True)
     for leaf_count in (7, 15):
-        candidates.append(
-            (
-                f"Histogram Gradient Boosting (leaves={leaf_count})",
-                Pipeline(
-                    [
-                        ("preprocessor", clone(dense_preprocessor)),
-                        (
-                            "model",
-                            HistGradientBoostingClassifier(
-                                max_iter=160,
-                                max_leaf_nodes=leaf_count,
-                                learning_rate=0.05,
-                                min_samples_leaf=30,
-                                l2_regularization=1,
-                                class_weight="balanced",
-                                random_state=42,
-                            ),
-                        ),
-                    ]
-                ),
-            )
+        add_candidate(
+            f"Histogram Gradient Boosting (leaves={leaf_count})",
+            HistGradientBoostingClassifier(
+                max_iter=160,
+                max_leaf_nodes=leaf_count,
+                learning_rate=0.05,
+                min_samples_leaf=30,
+                l2_regularization=1,
+                class_weight="balanced",
+                random_state=42,
+            ),
+            dense_preprocessor,
         )
 
     return candidates
@@ -291,56 +234,6 @@ def best_f1_threshold(
         float(precision[best_index]),
         float(recall[best_index]),
     )
-
-
-def temporal_cv_summary(
-    estimator: Pipeline,
-    features: pd.DataFrame,
-    labels: pd.Series,
-) -> dict[str, float]:
-    scores: list[float] = []
-    auc_scores: list[float] = []
-    pr_auc_scores: list[float] = []
-    splitter = TimeSeriesSplit(n_splits=3)
-
-    for train_indices, validation_indices in splitter.split(features):
-        fold_model = clone(estimator)
-        fold_model.fit(
-            features.iloc[train_indices],
-            labels.iloc[train_indices],
-        )
-        probabilities = fold_model.predict_proba(
-            features.iloc[validation_indices]
-        )[:, 1]
-        threshold, fold_f1, _, _ = best_f1_threshold(
-            labels.iloc[validation_indices],
-            probabilities,
-        )
-        scores.append(fold_f1)
-        auc_scores.append(
-            float(
-                roc_auc_score(
-                    labels.iloc[validation_indices],
-                    probabilities,
-                )
-            )
-        )
-        pr_auc_scores.append(
-            float(
-                average_precision_score(
-                    labels.iloc[validation_indices],
-                    probabilities,
-                )
-            )
-        )
-        print(f"  CV threshold {threshold:.4f}, F1 {fold_f1:.4f}", flush=True)
-
-    return {
-        "CV F1": float(np.mean(scores)),
-        "CV F1 std": float(np.std(scores)),
-        "CV ROC-AUC": float(np.mean(auc_scores)),
-        "CV PR-AUC": float(np.mean(pr_auc_scores)),
-    }
 
 
 def json_safe(value: Any) -> Any:
