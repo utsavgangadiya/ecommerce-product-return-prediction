@@ -517,6 +517,15 @@ def load_detector(
         raise ValueError("The saved decision threshold must be between 0 and 1.")
     if not hasattr(model, "feature_names_in_"):
         raise ValueError("The saved model does not expose its training feature names.")
+    artifact_feature_columns = artifact.get("feature_columns")
+    model_feature_columns = list(model.feature_names_in_)
+    if (
+        isinstance(artifact_feature_columns, list)
+        and artifact_feature_columns != model_feature_columns
+    ):
+        raise ValueError(
+            "The saved model feature list does not match the model pipeline."
+        )
     return model, threshold, model_name
 
 
@@ -723,6 +732,19 @@ def classify_score(score: float, threshold: float) -> tuple[str, str]:
     if score >= threshold:
         return "Review recommended", "review"
     return "Lower return risk", "low"
+
+
+def predict_saved_model(
+    model: Any,
+    features: pd.DataFrame,
+) -> float:
+    probabilities = model.predict_proba(features)
+    if probabilities.shape[1] < 2:
+        raise ValueError("The saved model did not return return/non-return probabilities.")
+    score = float(probabilities[0, 1])
+    if not np.isfinite(score):
+        raise ValueError("The saved model returned an invalid probability.")
+    return score
 
 
 def explain_linear_prediction(
@@ -1625,7 +1647,7 @@ elif page == "Predict an order":
         )
         try:
             features = prepare_features(order, expected_features)
-            score = float(detector.predict_proba(features)[0, 1])
+            score = predict_saved_model(detector, features)
         except (ValueError, KeyError) as exc:
             st.error(f"Could not score this order: {exc}")
             st.stop()
