@@ -78,7 +78,6 @@ Individual Logistic Regression predictions include per-order feature contributio
 ```text
 .
 ├── app.py
-├── train_model.py
 ├── requirements.txt
 ├── datasets/
 │   └── ecommerce_return_prediction_feature_engineered.csv
@@ -97,16 +96,16 @@ Individual Logistic Regression predictions include per-order feature contributio
     └── 06_model_evaluation.ipynb
 ```
 
-The notebooks document data understanding, EDA, preprocessing, engineering, model training, and evaluation. `train_model.py` trains and compares the candidate models, runs expanding-window cross-validation, selects a validation threshold, and evaluates the chosen model once on the final chronological holdout. The app loads those saved artifacts.
+The notebooks document data understanding, EDA, preprocessing, engineering, model training, and evaluation. `app.py` contains the dashboard, aggregate EDA builder, and model-training workflow. It trains and compares candidate models, runs expanding-window cross-validation, selects a validation threshold, and evaluates the chosen model once on the final chronological holdout.
 
-The raw dataset is excluded from Git. Before updating aggregate EDA results, place the feature-engineered dataset in `datasets/` and run `python build_dashboard_eda.py`. Commit the generated `models/dashboard_eda.json`; the deployed app uses this summary and does not require the raw CSV.
+The raw dataset is excluded from Git. Before updating aggregate EDA results, place the feature-engineered dataset in `datasets/` and run `python app.py --build-dashboard-eda`. Commit the generated `models/dashboard_eda.json`; the deployed app uses this summary and does not require the raw CSV.
 
 ## Run the dashboard locally
 
 Install the packages listed in `requirements.txt`, then run:
 
 ```powershell
-python train_model.py
+python app.py --train-model
 python -m streamlit run app.py
 ```
 
