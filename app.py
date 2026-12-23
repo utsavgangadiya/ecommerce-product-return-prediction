@@ -1465,6 +1465,29 @@ except (FileNotFoundError, ValueError, OSError) as exc:
 expected_features = list(detector.feature_names_in_)
 if evaluation["model_name"] != model_name:
     st.error("The deployed model and saved evaluation result refer to different models.")
+    st.warning(
+        "This usually means the model and evaluation files were regenerated separately "
+        "or an old copy of one file was deployed."
+    )
+    st.code(
+        "python app.py --train-model",
+        language="powershell",
+    )
+    if DATA_PATH.is_file():
+        if st.button("Repair model and evaluation files", type="primary"):
+            try:
+                run_model_training()
+                st.cache_resource.clear()
+                st.cache_data.clear()
+                st.success("Model artifacts regenerated. Reloading the dashboard...")
+                st.rerun()
+            except (FileNotFoundError, ValueError, OSError) as exc:
+                st.error(f"Could not repair the model artifacts: {exc}")
+    else:
+        st.info(
+            "Restore ecommerce_return_prediction_feature_engineered.csv in the datasets "
+            "folder before regenerating the artifacts."
+        )
     st.stop()
 
 with st.sidebar:
