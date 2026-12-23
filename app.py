@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -1612,7 +1613,13 @@ elif page == "Predict an order":
         st.markdown("#### Order and customer")
         col1, col2, col3 = st.columns(3)
         with col1:
-            order_date = st.date_input("Order date")
+            today = date.today()
+            order_date = st.date_input(
+                "Order date",
+                value=today,
+                max_value=today,
+                help="Future order dates are not allowed.",
+            )
             customer_age = st.number_input("Customer age", min_value=18, max_value=100, value=35)
             country = st.selectbox("Country", CATEGORY_OPTIONS["country"], index=6)
             device_type = st.selectbox("Device", CATEGORY_OPTIONS["device_type"], index=1)
@@ -1643,6 +1650,11 @@ elif page == "Predict an order":
         submitted = st.form_submit_button("Calculate return risk", type="primary", width="stretch")
 
     if submitted:
+        today = date.today()
+        if order_date > today:
+            st.error(f"Order date cannot be in the future. Choose {today.strftime('%d-%m-%Y')} or earlier.")
+            st.stop()
+
         order = pd.DataFrame(
             [
                 {
